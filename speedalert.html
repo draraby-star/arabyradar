@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>رادار السرعة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: dashboard at night, calm until it must shout
+IDEA: a car's instrument cluster + a map pin
+PICTURE: big arc speedometer with a limit marker
+COLOUR: asphalt #0d1117, road-line yellow #ffc83d, safe teal #2ee6a6, danger #ff3b3b
+TYPE: Cairo 900 for numbers, Cairo 500/700 for labels
+*/
+:root{--bg:#0d1117;--card:#161b22;--line:#ffffff14;--ink:#f2f4f7;--mute:#8b95a5;--ok:#2ee6a6;--y:#ffc83d;--bad:#ff3b3b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#1b2430 0%,var(--bg) 60%);color:var(--ink);font:16px/1.5 Cairo,Tahoma,system-ui,sans-serif;overflow-x:clip;
+  padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;transition:background .3s}
+body.over{background:radial-gradient(120% 70% at 50% 0%,#5a0d0d 0%,#1a0606 65%)}
+body.over.flash{background:radial-gradient(120% 70% at 50% 0%,#a31414 0%,#2a0808 65%)}
+
+header{width:100%;max-width:460px;display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:20px}
+.brand svg{width:28px;height:28px}
+.pill{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.pill.live .dot{background:var(--ok);box-shadow:0 0 0 0 #2ee6a688;animation:ping 1.6s infinite}
+.pill.live{color:var(--ok)}
+@keyframes ping{70%{box-shadow:0 0 0 8px #2ee6a600}100%{box-shadow:0 0 0 0 #2ee6a600}}
+
+.gauge{position:relative;width:min(92vw,400px);aspect-ratio:1/0.92}
+.gauge svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.read{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:6%}
+#speed{font-size:clamp(84px,27vw,128px);font-weight:900;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+.unit{color:var(--mute);font-weight:700;font-size:15px}
+#status{margin-top:8px;font-weight:700;font-size:16px;padding:4px 14px;border-radius:99px;background:#ffffff0d;white-space:nowrap}
+body.over #status{background:var(--bad);color:#fff}
+#arc{transition:stroke-dashoffset .5s ease,stroke .3s}
+
+.panel{width:100%;max-width:460px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px}
+.lbl{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;margin-bottom:10px}
+.lbl b{color:var(--y);font-size:18px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg button,.seg input{font:700 20px Cairo,Tahoma,sans-serif;min-height:54px;border-radius:14px;border:1.5px solid var(--line);background:#0d1117;color:var(--ink);text-align:center;width:100%}
+.seg button.on{background:var(--y);color:#1a1300;border-color:var(--y)}
+.seg input::placeholder{color:var(--mute);font-size:15px}
+.seg input:focus,button:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.row{display:flex;gap:8px;margin-top:10px}
+.ghost{flex:1;font:700 15px Cairo,Tahoma,sans-serif;min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:transparent;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.stats div{background:#0d1117;border-radius:14px;padding:8px 4px}
+.stats b{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mute)}
+#stop{color:var(--bad);border-color:#ff3b3b55}
+.note{max-width:460px;color:var(--mute);font-size:13px;text-align:center;margin:0}
+
+/* location sheet */
+#sheet{position:fixed;inset:0;background:#05080ccc;backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;z-index:9;padding:16px}
+#sheet[hidden]{display:none}
+.card{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:26px 20px 20px;text-align:center;animation:up .35s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.pin{width:110px;height:110px;margin:0 auto 6px;position:relative}
+.pin .ring{position:absolute;left:50%;bottom:6px;width:70px;height:22px;margin-left:-35px;border-radius:50%;border:2px solid var(--ok);opacity:0;animation:ring 2s infinite}
+.pin .ring:nth-child(2){animation-delay:1s}
+@keyframes ring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.pin svg{position:absolute;inset:0;width:100%;height:100%;animation:bob 2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.card h2{margin:4px 0 6px;font-size:24px;font-weight:900}
+.card p{margin:0 0 18px;color:var(--mute)}
+.cta{width:100%;font:900 20px Cairo,Tahoma,sans-serif;min-height:60px;border:0;border-radius:18px;background:var(--ok);color:#03261a}
+#help{margin-top:14px;text-align:start;background:#0d1117;border-radius:16px;padding:12px 14px;font-size:14px;color:var(--ink)}
+#help ol{margin:6px 0 0;padding-inline-start:20px}
+#help[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2a8 8 0 0 0-8 8c0 5.5 8 12 8 12s8-6.5 8-12a8 8 0 0 0-8-8Z" fill="#ffc83d"/><path d="M12 10l3.5-3" stroke="#0d1117" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="10" r="2" fill="#0d1117"/></svg>
+    رادار السرعة
+  </div>
+  <div class="pill" id="gpsPill"><span class="dot"></span><span id="gpsTxt">GPS مقفول</span></div>
+</header>
+
+<div class="gauge">
+  <svg viewBox="0 0 300 276" id="dial"></svg>
+  <div class="read">
+    <div id="speed">0</div>
+    <div class="unit">كم/ساعة</div>
+    <div id="status">في انتظار الموقع</div>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="lbl"><span>نبّهني لو عدّيت</span><b><span id="limitVal">120</span> كم/س</b></div>
+  <div class="seg">
+    <button class="lim" data-v="100">100</button>
+    <button class="lim" data-v="120">120</button>
+    <input id="custom" type="number" inputmode="numeric" placeholder="رقم تاني">
+  </div>
+  <div class="row">
+    <button class="ghost" id="voiceBtn">🔊 الصوت شغال</button>
+    <button class="ghost" id="stop">إيقاف</button>
+  </div>
+</section>
+
+<section class="panel stats">
+  <div><b id="maxS">0</b><span>أعلى سرعة</span></div>
+  <div><b id="dist">0.0</b><span>كم مقطوعة</span></div>
+  <div><b id="acc">--</b><span>دقة GPS (م)</span></div>
+</section>
+
+<p class="note">ثبّت الموبايل في الحامل قبل ما تتحرك. السرعة من الـ GPS وممكن تفرق شوية عن عداد العربية.</p>
+
+<div id="sheet">
+  <div class="card">
+    <div class="pin">
+      <span class="ring"></span><span class="ring"></span>
+      <svg viewBox="0 0 110 110"><path d="M55 12a28 28 0 0 0-28 28c0 20 28 48 28 48s28-28 28-48a28 28 0 0 0-28-28Z" fill="#2ee6a6"/><circle cx="55" cy="40" r="11" fill="#161b22"/></svg>
+    </div>
+    <h2>فعّل اللوكيشن</h2>
+    <p id="sheetMsg">محتاجين موقعك عشان نحسب سرعتك وننبهك لو عدّيت الحد.</p>
+    <button class="cta" id="enable">فعّل وابدأ</button>
+    <div id="help" hidden>
+      <b>اللوكيشن مقفول أو مرفوض:</b>
+      <ol>
+        <li>انزل بإيدك من فوق الشاشة وشغّل <b>الموقع</b>.</li>
+        <li>في Chrome دوس على <b>⋮ ← الإعدادات ← إعدادات المواقع ← الموقع</b> وخليه <b>سماح</b>.</li>
+        <li>ارجع هنا ودوس <b>فعّل وابدأ</b> تاني.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const MAX=200, START=135, SWEEP=270, CX=150, CY=150, R=120;
+let limit=120, voice=true, watchId=null, ctx=null, over=false, lastAlert=0, flashT=null, wake=null, last=null, maxS=0, dist=0;
+try{limit=+(localStorage.getItem('limit')||120);voice=localStorage.getItem('voice')!=='0'}catch(e){}
+
+/* ---------- dial ---------- */
+const pt=(deg,r)=>{const a=(deg-90)*Math.PI/180;return[CX+r*Math.cos(a)*-1*-1, CY+r*Math.sin(a)]};
+const polar=(deg,r)=>{const a=deg*Math.PI/180;return[CX+r*Math.cos(a),CY+r*Math.sin(a)]};
+const arcPath=(r)=>{const[a,b]=polar(START,r),[c,d]=polar(START+SWEEP,r);return`M${a} ${b} A${r} ${r} 0 1 1 ${c} ${d}`};
+const LEN=2*Math.PI*R*SWEEP/360;
+function drawDial(){
+  let ticks='';
+  for(let v=0;v<=MAX;v+=10){
+    const deg=START+SWEEP*v/MAX, big=v%20===0;
+    const[x1,y1]=polar(deg,R-16),[x2,y2]=polar(deg,R-(big?30:23));
+    ticks+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${big?'#ffffff66':'#ffffff26'}" stroke-width="${big?2.5:1.5}" stroke-linecap="round"/>`;
+    if(big&&v%40===0){const[tx,ty]=polar(deg,R-46);ticks+=`<text x="${tx}" y="${ty+5}" fill="#8b95a5" font-size="13" font-weight="700" text-anchor="middle" font-family="Cairo,Tahoma">${v}</text>`}
+  }
+  const ld=START+SWEEP*Math.min(limit,MAX)/MAX;
+  const[m1,m2]=polar(ld,R+14),[m3,m4]=polar(ld,R-14);
+  $('dial').innerHTML=`
+    <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#2ee6a6"/><stop offset=".6" stop-color="#ffc83d"/><stop offset="1" stop-color="#ff3b3b"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter></defs>
+    <path d="${arcPath(R)}" fill="none" stroke="#ffffff10" stroke-width="16" stroke-linecap="round"/>
+    <path id="arcGlow" d="${arcPath(R)}" fill="none" stroke="url(#g)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${LEN}" stroke-dashoffset="${LEN}" filter="url(#glow)" opacity=".55"/>
+    <path id="arc" d="${arcPath(R)}" fill="none" stroke="url(#g)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${LEN}" stroke-dashoffset="${LEN}"/>
+    ${ticks}
+    <line x1="${m1}" y1="${m2}" x2="${m3}" y2="${m4}" stroke="#ffc83d" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="${polar(ld,R+24)[0]}" cy="${polar(ld,R+24)[1]}" r="4" fill="#ffc83d"/>`;
+}
+function setArc(kmh){
+  const off=LEN*(1-Math.min(kmh,MAX)/MAX);
+  $('arc').style.strokeDashoffset=off;$('arcGlow').style.strokeDashoffset=off;
+}
+
+/* ---------- controls ---------- */
+function setLimit(v){
+  limit=v;$('limitVal').textContent=v;
+  try{localStorage.setItem('limit',v)}catch(e){}
+  document.querySelectorAll('.lim').forEach(b=>b.classList.toggle('on',+b.dataset.v===v));
+  drawDial();setArc(+$('speed').textContent||0);
+}
+document.querySelectorAll('.lim').forEach(b=>b.onclick=()=>{$('custom').value='';setLimit(+b.dataset.v)});
+$('custom').onchange=e=>{const v=parseInt(e.target.value);if(v>=20&&v<=250)setLimit(v)};
+if(![100,120].includes(limit))$('custom').value=limit;
+function renderVoice(){$('voiceBtn').textContent=voice?'🔊 الصوت شغال':'🔇 الصوت مقفول'}
+$('voiceBtn').onclick=()=>{voice=!voice;try{localStorage.setItem('voice',voice?'1':'0')}catch(e){};renderVoice()};
+
+/* ---------- alerts ---------- */
+function unlockAudio(){try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
+function beep(){
+  if(!ctx)return;
+  [0,.25,.5].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain(),n=ctx.currentTime+t;
+    o.type='square';o.frequency.value=1100;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.6,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.2);
+    o.connect(g).connect(ctx.destination);o.start(n);o.stop(n+.22)});
+}
+function say(t){if(!voice||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(t);u.lang='ar-EG';speechSynthesis.cancel();speechSynthesis.speak(u)}
+function alertNow(k){beep();navigator.vibrate&&navigator.vibrate([400,150,400]);setTimeout(()=>say('هدّي السرعة. إنت ماشي '+k),800);lastAlert=Date.now()}
+function flash(on){if(on&&!flashT)flashT=setInterval(()=>document.body.classList.toggle('flash'),450);if(!on){clearInterval(flashT);flashT=null;document.body.classList.remove('flash')}}
+
+/* ---------- gps ---------- */
+function hav(a,b,c,d){const R=6371000,t=x=>x*Math.PI/180,dl=t(c-a),dn=t(d-b);const h=Math.sin(dl/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function onPos(p){
+  const c=p.coords;
+  $('sheet').hidden=true;
+  $('gpsPill').classList.add('live');$('gpsTxt').textContent='GPS متصل';
+  $('acc').textContent=Math.round(c.accuracy);
+  let ms=c.speed,d=0;
+  if(last){d=hav(last.lat,last.lon,c.latitude,c.longitude);const dt=(p.timestamp-last.t)/1000;if((ms==null||isNaN(ms))&&dt>0)ms=d/dt}
+  if(last&&c.accuracy<40&&d<1000){dist+=d;$('dist').textContent=(dist/1000).toFixed(1)}
+  last={lat:c.latitude,lon:c.longitude,t:p.timestamp};
+  if(ms==null||isNaN(ms)){$('status').textContent='جاري حساب السرعة...';return}
+  const k=Math.max(0,Math.round(ms*3.6));
+  $('speed').textContent=k;setArc(k);
+  if(k>maxS){maxS=k;$('maxS').textContent=k}
+  if(k>limit){
+    if(!over){over=true;document.body.classList.add('over');flash(true);alertNow(k)}
+    else if(Date.now()-lastAlert>6000)alertNow(k);
+    $('status').textContent='⚠️ فوق الحد بـ '+(k-limit);
+  }else{
+    if(over&&k<=limit-3){over=false;document.body.classList.remove('over');flash(false)}
+    if(!over)$('status').textContent='✓ سرعة آمنة';
+  }
+}
+function onErr(e){
+  $('gpsPill').classList.remove('live');
+  if(e.code===1){
+    $('gpsTxt').textContent='اللوكيشن مرفوض';
+    $('sheet').hidden=false;$('help').hidden=false;
+    $('sheetMsg').textContent='المتصفح رفض الوصول للموقع. اتبع الخطوات دي:';
+    stopWatch();
+  }else{$('gpsTxt').textContent='بيدوّر على إشارة';$('status').textContent='بيدوّر على إشارة GPS...'}
+}
+async function keepAwake(){try{if('wakeLock'in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(watchId!==null&&document.visibilityState==='visible')keepAwake()});
+function startWatch(){
+  if(!navigator.geolocation){$('sheetMsg').textContent='الجهاز ده مش بيدعم الموقع في المتصفح.';return}
+  if(watchId!==null)return;
+  $('status').textContent='بيدوّر على إشارة GPS...';$('gpsTxt').textContent='بيتصل...';
+  watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  keepAwake();
+}
+function stopWatch(){
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;
+  try{wake&&wake.release()}catch(e){}
+  over=false;flash(false);document.body.classList.remove('over');
+}
+$('enable').onclick=()=>{unlockAudio();say('تم التشغيل');$('help').hidden=true;$('sheetMsg').textContent='وافق على طلب الموقع اللي هيظهرلك...';startWatch()};
+$('stop').onclick=()=>{
+  if(watchId!==null){stopWatch();$('stop').textContent='تشغيل';$('speed').textContent='0';setArc(0);$('status').textContent='متوقف';$('gpsPill').classList.remove('live');$('gpsTxt').textContent='GPS مقفول'}
+  else{unlockAudio();startWatch();$('stop').textContent='إيقاف'}
+};
+document.addEventListener('click',unlockAudio,{once:true});
+
+/* ---------- boot: ask for location right away ---------- */
+renderVoice();setLimit(limit);
+startWatch();
+}
+</script>
+</body>
+</html>
